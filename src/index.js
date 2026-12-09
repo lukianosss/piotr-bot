@@ -3,7 +3,7 @@ export default {
  const url = new URL(req.url);
  const tg = async (method, body) => {
  const r = await fetch("https://api.telegram.org/bot"+env.TELEGRAM_TOKEN+"/"+method,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
- const d=await r.json(); if(!d.ok) throw Error("Telegram "+method+" "+r.status+" (kod "+(Number(d.error_code)||0)+")"); return d.result;
+ const d=await r.json(); if(!d.ok) { const e=new Error("Telegram "+method+" "+r.status+" (kod "+(Number(d.error_code)||0)+")"); e.detail=String(d.description||"").replaceAll(env.TELEGRAM_TOKEN,"[redacted]").replaceAll(env.WEBHOOK_SECRET,"[redacted]").slice(0,350); throw e; } return d.result;
  };
  if(req.method==="GET") return new Response("<!doctype html><html lang=\"pl\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Piotr bot</title><style>body{font:17px system-ui;max-width:480px;margin:50px auto;padding:20px}input,button{box-sizing:border-box;width:100%;padding:14px;font:inherit;margin:10px 0}button{background:#245bd7;color:white;border:0;border-radius:8px}</style><h1>Piotr bot</h1><p>Aktywacja webhooka Telegram</p><form id=\"f\"><label>WEBHOOK_SECRET<input id=\"s\" type=\"password\" required autocomplete=\"off\"></label><button>Aktywuj bota</button></form><p id=\"out\" role=\"status\"></p><script>document.getElementById(\"f\").addEventListener(\"submit\",async e=>{e.preventDefault();const s=document.getElementById(\"s\"),o=document.getElementById(\"out\");o.textContent=\"Łączenie…\";try{const r=await fetch(\"/setup\",{method:\"POST\",headers:{\"X-Telegram-Bot-Api-Secret-Token\":s.value}});o.textContent=r.status+\" \"+await r.text();if(r.ok)s.value=\"\";}catch(e){o.textContent=\"Błąd połączenia\";}});</script></html>", {headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'"}});
  if(req.method!=="POST") return new Response("Method not allowed",{status:405});
@@ -30,6 +30,6 @@ export default {
  const d=await r.json(); const answer=d.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||"").join("").trim();
  if(answer) await tg("sendMessage",{chat_id:m.chat.id,text:("🤖 "+answer).slice(0,4000),...(m.business_connection_id?{business_connection_id:m.business_connection_id}:{})});
  return new Response("OK");
- } catch(e) {console.error(e.message);return new Response(url.pathname==="/setup" && /^Telegram (getMe|setWebhook) \d+ \(kod \d+\)$/.test(e.message) ? e.message : "Processing failed",{status:500});}
+ } catch(e) {console.error(e.message);return new Response(url.pathname==="/setup" && /^Telegram (getMe|setWebhook) \d+ \(kod \d+\)$/.test(e.message) ? e.message+" — "+(e.detail||"") : "Processing failed",{status:500});}
  }
 };
